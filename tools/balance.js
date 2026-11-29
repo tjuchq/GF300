@@ -34,10 +34,13 @@ const BOARD_BALANCE = {
 const LINE_CN = { fame: '声名', eras: '通史', schools: '立派', themes: '成题', timeout: '超时' };
 
 /* ---------------- 词宗 ---------------- */
-function deckConfig(n, p) {
+/* tier：难度档。按档覆盖目标值与墨客权重（与线上 engine.js 的 TIER_RULES / TIER_BIAS 同一份，
+   不另抄副本）。一局只能有一套 config，所以「混档对局」（strategies 模式）不套档位规则——
+   那种局面线上不存在（线上整局同一档）。 */
+function deckConfig(n, p, tier) {
   const b = E.BALANCE[n] || E.BALANCE[2];
   p = p || b;
-  return {
+  const cfg = {
     fameTarget: p.fame,
     eraTarget: p.eras || 6,
     schoolTarget: p.schools,
@@ -50,9 +53,25 @@ function deckConfig(n, p) {
     eraMinCards: p.minCards == null ? 8 : p.minCards,
     income: p.income,
     aiBias: p.aiBias,
+    aiBiasByTier: p.aiBiasByTier,
     secondBonus: p.inkStep == null ? 1 : p.inkStep,
     seatFameTable: p.fameTable || [0]
   };
+  const TR = E.TIER_RULES && tier && E.TIER_RULES[tier] && E.TIER_RULES[tier][n];
+  if (TR) {
+    if (TR.fame != null) cfg.fameTarget = TR.fame;
+    if (TR.eras != null) cfg.eraTarget = TR.eras;
+    if (TR.schools != null) cfg.schoolTarget = TR.schools;
+    if (TR.themeSize != null) cfg.themeSize = TR.themeSize;
+    if (TR.themeEras != null) cfg.themeEras = TR.themeEras;
+    if (TR.groups != null) cfg.eraMinGroups = TR.groups;
+    if (TR.minCards != null) cfg.eraMinCards = TR.minCards;
+    if (TR.doubles != null) cfg.eraDoubleSegs = TR.doubles;
+    if (TR.schoolMinCards != null) cfg.schoolMinCards = TR.schoolMinCards;
+  }
+  const TB = E.TIER_BIAS && tier && E.TIER_BIAS[tier] && E.TIER_BIAS[tier][n];
+  if (TB) cfg.aiBias = TB;
+  return cfg;
 }
 
 function runDeck(seed, n, cfg, diffs) {
@@ -380,7 +399,8 @@ function baseParams(n) {
     groups: b.groups, doubles: b.doubles, minCards: b.minCards,
     income: b.income, inkStep: b.inkStep, fameTable: b.fameTable.slice(),
     schoolMinCards: b.schoolMinCards || 0, schoolDeep: !!b.schoolDeep,
-    aiBias: b.aiBias || null
+    aiBias: b.aiBias || null,
+    aiBiasByTier: b.aiBiasByTier || null
   };
 }
 
@@ -388,7 +408,7 @@ function baseParams(n) {
 function tuneDeck(n, games) {
   const cur = baseParams(n);
   const diffs = ['normal'];
-  let best = deckStats(n, deckConfig(n, cur), diffs, games, 12000);
+  let best = deckStats(n, deckConfig(n, cur, 'normal'), diffs, games, 12000);
   let bestScore = lineScore(best.pct);
   console.log(`[${n} 人] 起点：`, best.pct, 'score', bestScore.toFixed(1));
 
@@ -409,7 +429,7 @@ function tuneDeck(n, games) {
         if (key === 'themeEras' && trial.themeEras > trial.themeSize) continue;
         if (key === 'doubles' && (trial.doubles < 1 || trial.doubles > 6)) continue;
         if (key === 'groups' && (trial.groups < 1 || trial.groups > 4)) continue;
-        const st = deckStats(n, deckConfig(n, trial), diffs, games, 12000);
+        const st = deckStats(n, deckConfig(n, trial, 'normal'), diffs, games, 12000);
         const sc = lineScore(st.pct);
         console.log(`   ${key} ${dir > 0 ? '+' : ''}${dir * step} → `, st.pct, 'score', sc.toFixed(1));
         if (sc < bestScore - 0.05) {
@@ -436,7 +456,7 @@ function tuneSeatDeck(n, games) {
   function rec(arr, idx) {
     if (idx === n) {
       const comp = arr.slice();
-      const cfg = deckConfig(n, Object.assign({}, p, { fameTable: comp, inkStep: 1 }));
+      const cfg = deckConfig(n, Object.assign({}, p, { fameTable: comp, inkStep: 1 }), 'normal');
       const st = deckStats(n, cfg, ['normal'], games, 22000);
       const sc = seatScore(st.seats, n) + Math.abs(lineScore(st.pct)) * 0.02;
       if (!best || sc < best.sc) { best = { comp, seats: st.seats, sc, pct: st.pct }; }
@@ -479,6 +499,8 @@ function strategyMatrixDeck(games) {
   const pairs = [['easy', 'normal'], ['easy', 'hard'], ['normal', 'hard']];
   pairs.forEach(([a, b]) => {
     const n = 2;
+    /* 混档同局：一局只有一套 config，没法按档套不同目标值——用基准规则（熟手档那套）。
+       线上整局同一档，不存在这种局面，所以这只用于量档位梯度。 */
     const cfg = deckConfig(n, baseParams(n));
     const st = deckStats(n, cfg, [a, b], games, 44000);
     out.push({ label: `${DIFF_CN[a]} vs ${DIFF_CN[b]}`, a: st.seats[0], b: st.seats[1], detail: st });
@@ -522,7 +544,7 @@ function main() {
     const n = +(process.argv[3] || 2);
     const games = +(process.argv[4] || 400);
     const diff = process.argv[5] || 'normal';
-    printDeck(n, deckStats(n, deckConfig(n, baseParams(n)), [diff], games));
+    printDeck(n, deckStats(n, deckConfig(n, baseParams(n), diff), [diff], games));
   } else if (cmd === 'board') {
     const n = +(process.argv[3] || 2);
     const games = +(process.argv[4] || 400);
@@ -552,7 +574,7 @@ function main() {
     });
   } else {
     for (const n of [2, 3, 4]) {
-      printDeck(n, deckStats(n, deckConfig(n, baseParams(n)), ['normal'], 400));
+      printDeck(n, deckStats(n, deckConfig(n, baseParams(n), 'normal'), ['normal'], 400));
       const bb = BOARD_BALANCE[n];
       printBoard(n, boardStats(n, boardComp(n, bb.inkStep, bb.fameTable, bb.income), ['normal'], 400));
     }

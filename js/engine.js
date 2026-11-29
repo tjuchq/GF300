@@ -37,7 +37,7 @@
     fameStaff2: 1,        // 强知音额外（≥2 位）
     famePair: 2,          // 同流派成对
 
-    fameTarget: 44,       // 终点线一：声名
+    fameTarget: 45,       // 终点线一：声名（按人数分档见 BALANCE）
     schoolTarget: 5,      // 终点线二：立派数（每位创作者需 schoolSize 首）
     themeSize: 7,         // 终点线四：同一类型大类几张算「成题」
     themeTarget: 1,       // 需要成几题
@@ -55,16 +55,77 @@
     eraMinCards: 8,       // 通史额外张数要求
     balancedDraw: false,  // 补牌时优先补最缺的年代；关掉则纯随机（会让通史变难）
     aiBias: null,         // 只影响墨客选主线：{ fame, eras, schools, themes } 的权重
+    aiBiasByTier: null,   // 按难度档的墨客主线权重：{ easy:{…}, hard:{…} }；熟手仍用 aiBias
     maxRounds: 40
   };
 
   /* 按人数分档的目标表：人数越多，每人能拿到的牌越少。
      inkStep / fameTable 是「后手补偿」：按出手位次发，先手 0。
-     这两组数与 a–f 六个目标值一起用 AI 互搏调过（见 tools/balance.js）。 */
+     这两组数与 a–f 六个目标值一起用 AI 互搏调过（见 tools/balance.js）。
+
+     2026-11-27 修订：牌池「解析」回填（52 张牌补上已注，每张多 1 点声名）
+     让「声名」线变容易，四线失衡（声名 30%+、通史 21%）。补偿办法是把
+     声名门槛由 44 提到 45，并按人数微调 aiBias（只影响墨客选主线、不改规则）、
+     四人局立派另需谱中 12 张。改后四线（熟手档、2 万局）全部落回 23–27%：
+       2 人 24.8 / 25.4 / 26.2 / 23.6
+       3 人 25.9 / 23.7 / 26.4 / 23.9
+       4 人 24.5 / 24.6 / 26.2 / 24.7
+     详见 D:\workspace\qita\产物\04-三百首\游戏\配平复跑\README.md。 */
   var BALANCE = {
-    2: { fame: 44, eras: 6, schools: 5, themeSize: 7, themeEras: 4, groups: 3, minCards: 8, doubles: 4, income: 3, inkStep: 1, fameTable: [0, 0], schoolMinCards: 10, schoolDeep: true, aiBias: { themes: 1.2, schools: 0.85, fame: 1.08 } },
-    3: { fame: 44, eras: 6, schools: 5, themeSize: 7, themeEras: 5, groups: 3, minCards: 8, doubles: 4, income: 3, inkStep: 1, fameTable: [1, 0, 3], schoolMinCards: 10, schoolDeep: true, aiBias: { themes: 1.12, eras: 0.92, schools: 1.1, fame: 1.06 } },
-    4: { fame: 44, eras: 6, schools: 5, themeSize: 8, themeEras: 4, groups: 2, minCards: 8, doubles: 4, income: 4, inkStep: 1, fameTable: [0, 0, 2, 5], schoolMinCards: 11, schoolDeep: true, aiBias: { themes: 0.8, fame: 1.0, eras: 0.9 } }
+    2: { fame: 45, eras: 6, schools: 5, themeSize: 7, themeEras: 4, groups: 3, minCards: 8, doubles: 4, income: 3, inkStep: 1, fameTable: [0, 0], schoolMinCards: 10, schoolDeep: true, aiBias: { themes: 1.2, schools: 0.85, fame: 1.08 } },
+    3: { fame: 45, eras: 6, schools: 5, themeSize: 7, themeEras: 5, groups: 3, minCards: 8, doubles: 4, income: 3, inkStep: 1, fameTable: [1, 0, 3], schoolMinCards: 10, schoolDeep: true, aiBias: { themes: 1.12, eras: 0.92, schools: 1.25, fame: 1.06 } },
+    4: { fame: 45, eras: 6, schools: 5, themeSize: 8, themeEras: 4, groups: 2, minCards: 8, doubles: 4, income: 4, inkStep: 1, fameTable: [0, 0, 2, 5], schoolMinCards: 12, schoolDeep: true, aiBias: { themes: 0.75, fame: 1.0, eras: 0.9, schools: 1.5 } }
+  };
+
+  /* 按难度档覆盖目标值（2026-11-27 新增）。
+     起因：四线共享 100% 份额，熟手档能压进 23–27%，但初涉/老吏两档
+     用同一套目标值时四线严重偏斜——用 ERD 逐线测达成率才发现根因在
+     规则本身，不在墨客权重：
+       初涉：成题线（同一主题 7 首且跨 5 个年代）新手凑不齐，达成率仅 2%；
+       老吏：声名门槛 45 老吏基本不追（主线永远选通史/成题），达成率仅 19%。
+     墨客权重（aiBias）治不了这个——压声名会把通史顶上去，是典型打地鼠：
+     老吏档 aiBias.fame 从 0.5 压到 0.15，声名只从 15.8% 涨到 18.8%，
+     通史却从 30.1% 飙到 37.0%。故按档给不同的目标值，让四条线在每档都「等难」。
+
+     诊断工具（工作区侧）：工具\02-三百首\游戏\erd_tier.js（逐线 ERD）、
+     erd_flat.js（按档摊平扫描）、erd_bias.js（混打达成率，快）、
+     tune_rand.js / tune_par.js（随机重启局部搜索，改进项带大样本复核）。
+     数值由「ERD 摊平 → 随机重启寻优 → 大样本验收」三步调出，见
+     D:\workspace\qita\产物\04-三百首\游戏\配平复跑\README.md。 */
+  var TIER_RULES = {
+    easy: {
+      2: { fame: 48, themeSize: 6, themeEras: 4, groups: 4, minCards: 12, schoolMinCards: 8 },
+      3: { fame: 48, themeSize: 6, themeEras: 4, groups: 4, minCards: 12, schoolMinCards: 8 },
+      4: { fame: 47, themeSize: 6, themeEras: 4, groups: 4, minCards: 8, schoolMinCards: 8 }
+    },
+    hard: {
+      2: { fame: 43, themeSize: 6, themeEras: 5, groups: 3, minCards: 8, schoolMinCards: 8 },
+      3: { fame: 43, themeSize: 7, themeEras: 5, groups: 3, minCards: 8, schoolMinCards: 8 },
+      4: { fame: 43, themeSize: 8, themeEras: 3, groups: 3, minCards: 8, schoolMinCards: 8 }
+    }
+  };
+
+  /* 按难度档的墨客主线权重（只影响墨客选哪条线，不改规则）。
+     规则阈值是「跳变式」的（改一点，某条线直接从 15% 跳到 45%），
+     要细调四线份额，杠杆在 aiBias 上——它是连续量。
+     老吏档尤其如此：AI 执行力强，各线达成轮次差异被放大，
+     靠 bias 把四条线拉回同一量级。 */
+  var TIER_BIAS = {
+    easy: {
+      2: { themes: 1.2, fame: 1.08, schools: 1.0, eras: 0.92 },
+      3: { themes: 0.6, eras: 0.85, schools: 1.25, fame: 1.06 },
+      4: { themes: 0.75, fame: 0.85, eras: 0.9, schools: 0.9 }
+    },
+    normal: {
+      2: { themes: 1.1, fame: 1.08, schools: 0.9 },
+      3: { themes: 1.12, eras: 0.92, schools: 1.25, fame: 1.06 },
+      4: { themes: 0.75, fame: 1.0, eras: 0.9, schools: 1.5 }
+    },
+    hard: {
+      2: { themes: 1.12, eras: 1.0, schools: 0.45, fame: 1.35 },
+      3: { themes: 1.12, eras: 1.0, schools: 0.6, fame: 1.25 },
+      4: { themes: 1.12, eras: 0.9, schools: 1.4, fame: 1.2 }
+    }
   };
 
 
@@ -337,6 +398,28 @@
       if (BAL.schoolMinCards != null) this.config.schoolMinCards = BAL.schoolMinCards;
       if (BAL.schoolDeep != null) this.config.schoolDeep = BAL.schoolDeep;
       if (BAL.aiBias) this.config.aiBias = BAL.aiBias;
+      if (BAL.aiBiasByTier) this.config.aiBiasByTier = BAL.aiBiasByTier;
+    }
+
+    /* 按难度档覆盖目标值与墨客权重（见 TIER_RULES 注释）。
+       opts.difficulty 缺省视为 normal（熟手），行为与旧版一致。 */
+    var tier = opts.difficulty || 'normal';
+    var TR = TIER_RULES[tier] && TIER_RULES[tier][n];
+    if (TR) {
+      if (TR.fame != null) this.config.fameTarget = TR.fame;
+      if (TR.eras != null) this.config.eraTarget = TR.eras;
+      if (TR.schools != null) this.config.schoolTarget = TR.schools;
+      if (TR.themeSize != null) this.config.themeSize = TR.themeSize;
+      if (TR.themeEras != null) this.config.themeEras = TR.themeEras;
+      if (TR.groups != null) this.config.eraMinGroups = TR.groups;
+      if (TR.minCards != null) this.config.eraMinCards = TR.minCards;
+      if (TR.doubles != null) this.config.eraDoubleSegs = TR.doubles;
+      if (TR.schoolMinCards != null) this.config.schoolMinCards = TR.schoolMinCards;
+    }
+    var TB = TIER_BIAS[tier] && TIER_BIAS[tier][n];
+    if (TB) {
+      this.config.aiBias = TB;
+      if (this.config.aiBiasByTier) this.config.aiBiasByTier = this.config.aiBiasByTier;
     }
 
     // 显式覆盖放在人数表之后，调试/模拟时才能压过 BALANCE
@@ -558,6 +641,8 @@
   var api = {
     CONFIG: CONFIG,
     BALANCE: BALANCE,
+    TIER_RULES: TIER_RULES,
+    TIER_BIAS: TIER_BIAS,
     PAIR_DIMS: PAIR_DIMS,
     Game: Game,
     evaluate: evaluate,

@@ -12,6 +12,8 @@
   var TUNE = {
     noise: { easy: 9.0, normal: 0.7, hard: 0 },      // 评分噪声
     floor: { easy: -1.2, normal: 0.12, hard: 0.3 },  // 低于此分不买
+    famePlan: { easy: 0.55, normal: 0.55, hard: 0.55 }, // 「追声名」时的声名权重（其他主线给 3~7 分）
+    fameWin: { easy: 6, normal: 6, hard: 6 },        // 追声名时「这一张就到手」的分
     easyBest: 0.05,   // 初涉：前 5% 拿最优
     easyMid: 0.15,    // 初涉：再 10% 拿二三优
     easyJunk: 0.8,    // 初涉：没牌可买时硬拿废牌的概率
@@ -22,8 +24,8 @@
     hardWinNow: true,                                // 老吏：先看「这一张能不能直接赢」
     hardBlock: true,                                 // 老吏：对手下一张就能赢时，抢掉那张
     hardSeatCatch: true,                             // 老吏后手：更积极（降门槛、加阻断）
-    easyMistakeByN: { 2: [0.025, 0], 3: [0.025, 0, 0.01], 4: [0.02, 0, 0.008, 0.032] },  // 初涉：各手位「故意失误」率（该买却采风，不改策略）
-    hardMistakeByN: { 2: [0, 0], 3: [0.03, 0.035, 0], 4: [0.035, 0.05, 0.01, 0] },  // 老吏：各手位「故意失误」率（同上，只削先手）
+    easyMistakeByN: { 2: [0.025, 0], 3: [0.025, 0, 0.01], 4: [0.05, 0.015, 0.008, 0.02] },  // 初涉：各手位「故意失误」率（该买却采风，不改策略）｜2026-11-28 四人局按分档规则重调（原 [0.02,0,0.008,0.032]，档位规则改了游戏节奏后首座偏高末座偏低；再调第二座）
+    hardMistakeByN: { 2: [0.02, 0], 3: [0.03, 0.02, 0], 4: [0.035, 0.05, 0.01, 0] },  // 老吏：各手位「故意失误」率（同上，只削先手）｜2026-11-28 二人/三人局按分档 bias 重调
     hardNoiseByN: {                                  // 老吏：手位噪声（削先手，压平座位差）
       2: [1.2, 0],
       3: [1.4, 0, 0],
@@ -42,7 +44,7 @@
   }
 
   /** 估一下三条线各还差几张牌，挑最省的那条当主线 */
-  function pickPlan(game, playerIdx) {
+  function pickPlan(game, playerIdx, difficulty) {
     var cfg = game.config;
     var p = game.player(playerIdx);
     var pg = E.progress(p, cfg);
@@ -64,7 +66,9 @@
     var eraMissing = Math.max(0, cfg.eraTarget - pg.eras.now);
     var doubleMissing = Math.max(0, (cfg.eraDoubleSegs || 0) - (pg.eras.doubles || 0));
     var groupMissing = Math.max(0, (cfg.eraMinGroups || 0) - (pg.eras.groups || 0));
-    var bias = cfg.aiBias || {};
+    // 主线权重：规则不改，只让墨客别一窝蜂挤同一条线（配平工具用）
+    // 按难度档：初涉/老吏的墨客行为不同，四线分布也不同，故各给一组权重
+    var bias = (cfg.aiBiasByTier && difficulty && cfg.aiBiasByTier[difficulty]) || cfg.aiBias || {};
     var plans = [
       { key: 'fame',  need: Math.max(0, (cfg.fameTarget - pg.fame.now) / avg) },
       { key: 'schools', need: Math.max(0, (cfg.schoolTarget - pg.schools.now) * 2.0) },
@@ -143,8 +147,11 @@
       s += Math.min(seeded.length, 2) * 0.55;
       if (near.length && pg.schools.now + 1 >= cfg.schoolTarget) s += 5;
     } else {
-      s += pv.fame * 0.55;
-      if (pg.fame.now + pv.fame >= cfg.fameTarget) s += 6;
+      // 追声名时的吸引力：老吏档把声名看得更重，四线才拉得平（其余档沿用旧值）
+      var fw = TUNE.famePlan[difficulty] != null ? TUNE.famePlan[difficulty] : 0.55;
+      var fb = TUNE.fameWin[difficulty] != null ? TUNE.fameWin[difficulty] : 6;
+      s += pv.fame * fw;
+      if (pg.fame.now + pv.fame >= cfg.fameTarget) s += fb;
     }
 
     // 知音连锁：这张能带出下一次减费（老吏更看重）
@@ -158,7 +165,7 @@
         var n = E.sharedCreators(card, foe.hand).length;
         if (n > topShared) topShared = n;
         if (!game.eraTakenBy(foe, card.era)) {
-          var fp = pickPlan(game, foe.idx);
+          var fp = pickPlan(game, foe.idx, difficulty);
           if (fp.plan === 'eras') eraWanted = true;
         }
       });
@@ -215,7 +222,7 @@
     difficulty = difficulty || 'normal';
     var p = game.player(playerIdx);
     if (game.config.handLimit && p.hand.length >= game.config.handLimit) return { type: 'gather', reason: '谱满' };
-    var planInfo = pickPlan(game, playerIdx);
+    var planInfo = pickPlan(game, playerIdx, difficulty);
     // 初涉的小毛病：三成回合看错主线，按别的主线买牌
     if (difficulty === 'easy' && TUNE.easyPlan && game.rnd() < TUNE.easyPlan) {
       var allPlans = ['fame', 'eras', 'schools', 'themes'];

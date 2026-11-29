@@ -992,6 +992,25 @@
   function renderRules() {
     var c = E.CONFIG;
     var b2 = E.BALANCE[2], b3 = E.BALANCE[3], b4 = E.BALANCE[4];
+    // 目标值按难度档不同（见 engine.js TIER_RULES）：规则表只展示「当前难度」这一档
+    var diff = App.difficulty || 'normal';
+    var diffCn = { easy: '初涉', normal: '熟手', hard: '老吏' }[diff] || '熟手';
+    function tierOf(n) {
+      var b = E.BALANCE[n];
+      var t = (E.TIER_RULES && E.TIER_RULES[diff] && E.TIER_RULES[diff][n]) || {};
+      return {
+        fame: t.fame != null ? t.fame : b.fame,
+        eras: t.eras != null ? t.eras : b.eras,
+        schools: t.schools != null ? t.schools : b.schools,
+        themeSize: t.themeSize != null ? t.themeSize : b.themeSize,
+        themeEras: t.themeEras != null ? t.themeEras : b.themeEras,
+        groups: t.groups != null ? t.groups : b.groups,
+        doubles: t.doubles != null ? t.doubles : b.doubles,
+        schoolMinCards: t.schoolMinCards != null ? t.schoolMinCards : b.schoolMinCards
+      };
+    }
+    var t2 = tierOf(2), t3 = tierOf(3), t4 = tierOf(4);
+    var tierDiffers = !!(E.TIER_RULES && E.TIER_RULES[diff]);
 
     $('#rule-body').innerHTML = [
       '<div class="rule-lead">',
@@ -1009,20 +1028,22 @@
       '<h3>② 四条终点线（达成任意一条即胜）</h3>',
       '<table>',
         '<tr><th>线</th><th>条件（二人 / 三人 / 四人）</th><th>怎么打</th></tr>',
-        '<tr><td><b>声名</b></td><td>累计声名 ≥ <b>' + b2.fame + ' / ' + b3.fame + ' / ' + b4.fame + '</b></td><td>挑高声名的牌，稳扎稳打</td></tr>',
-        '<tr><td><b>通史</b></td><td>六个年代各至少 1 张，其中 <b>' + b2.doubles + '</b> 段各有 2 张；' +
-          '<b>全谱</b>共跨 <b>' + b2.groups + ' / ' + b3.groups + ' / ' + b4.groups +
+        '<tr><td><b>声名</b></td><td>累计声名 ≥ <b>' + t2.fame + ' / ' + t3.fame + ' / ' + t4.fame + '</b></td><td>挑高声名的牌，稳扎稳打</td></tr>',
+        '<tr><td><b>通史</b></td><td>六个年代各至少 1 张，其中 <b>' + t2.doubles + '</b> 段各有 2 张；' +
+          '<b>全谱</b>共跨 <b>' + t2.groups + ' / ' + t3.groups + ' / ' + t4.groups +
           '</b> 个主题（不是只看那 4 段）</td><td>按年代铺开，抢年代空位</td></tr>',
-        '<tr><td><b>立派</b></td><td>立 <b>' + b2.schools + ' / ' + b3.schools + ' / ' + b4.schools +
+        '<tr><td><b>立派</b></td><td>立 <b>' + t2.schools + ' / ' + t3.schools + ' / ' + t4.schools +
           '</b> 派：同一位词人或曲师每 2 首算 1 派；另有张数门槛（见下）</td><td>死磕同几位创作者</td></tr>',
-        '<tr><td><b>成题</b></td><td>同一主题 <b>' + b2.themeSize + ' / ' + b3.themeSize + ' / ' + b4.themeSize +
-          '</b> 首，且跨 <b>' + b2.themeEras + ' / ' + b3.themeEras + ' / ' + b4.themeEras + '</b> 个年代</td><td>按主题横向收束，一类到底</td></tr>',
+        '<tr><td><b>成题</b></td><td>同一主题 <b>' + t2.themeSize + ' / ' + t3.themeSize + ' / ' + t4.themeSize +
+          '</b> 首，且跨 <b>' + t2.themeEras + ' / ' + t3.themeEras + ' / ' + t4.themeEras + '</b> 个年代</td><td>按主题横向收束，一类到底</td></tr>',
       '</table>',
-      '<p style="font-size:11.5px;color:var(--ink-3)">表里的三档依次对应二人、三人、四人局。</p>',
+      '<p style="font-size:11.5px;color:var(--ink-3)">表里的三档依次对应二人、三人、四人局。' +
+        (tierDiffers ? '当前难度是<b>' + diffCn + '</b>，这一档的目标值与别档不同。' : '') + '</p>',
 
       '<p><b>立派按「每两首」算。</b>同一位创作者在你谱里有 2 首＝1 派，有 4 首＝2 派。只算词人、曲师两类角色，同一张牌可以同时算进两派。' +
         '<br>例：河图 2 首（1 派）、Finale 4 首（2 派）、银临 2 首（1 派）——合计 4 派。' +
-        '<br><b>张数门槛</b>：二人、三人局谱里至少 <b>10</b> 首，四人局 <b>11</b> 首。' +
+        '<br><b>张数门槛</b>：二人局谱里至少 <b>' + t2.schoolMinCards + '</b> 首，三人局 <b>' + t3.schoolMinCards +
+        '</b> 首，四人局 <b>' + t4.schoolMinCards + '</b> 首。' +
         '只要谱里<b>任意一位</b>词人或曲师已经出现 <b>3</b> 首（有一派够深），这条门槛就整条免除——' +
         '不必每一派都凑到 3 张。<br>免除后 8 张牌凑出 5 派也算立派成功，进度条会标「深派免」。</p>',
       '<div class="note">' +
@@ -1194,7 +1215,8 @@
     App.game = new E.Game(App.data.cards, {
       eraCount: (App.data.meta.eras || []).length || 6,
       players: roster,
-      seed: opts.seed
+      seed: opts.seed,
+      difficulty: App.difficulty   // 目标值按难度档不同（见 engine.js TIER_RULES）
     });
     App.busy = false;
     App.paused = false;
