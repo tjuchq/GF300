@@ -112,7 +112,7 @@
      靠 bias 把四条线拉回同一量级。 */
   var TIER_BIAS = {
     easy: {
-      2: { themes: 1.2, fame: 1.08, schools: 1.0, eras: 0.92 },
+      2: { themes: 1.35, fame: 1.08, schools: 1.0, eras: 0.85 },
       3: { themes: 0.6, eras: 0.85, schools: 1.25, fame: 1.06 },
       4: { themes: 0.75, fame: 0.85, eras: 0.9, schools: 0.9 }
     },
@@ -124,7 +124,7 @@
     hard: {
       2: { themes: 1.12, eras: 1.0, schools: 0.45, fame: 1.35 },
       3: { themes: 1.12, eras: 1.0, schools: 0.6, fame: 1.25 },
-      4: { themes: 1.12, eras: 0.9, schools: 1.4, fame: 1.2 }
+      4: { themes: 1.12, eras: 0.95, schools: 1.0, fame: 1.2 }
     }
   };
 
@@ -415,6 +415,8 @@
       if (TR.minCards != null) this.config.eraMinCards = TR.minCards;
       if (TR.doubles != null) this.config.eraDoubleSegs = TR.doubles;
       if (TR.schoolMinCards != null) this.config.schoolMinCards = TR.schoolMinCards;
+    if (TR.schoolDims) this.config.schoolDims = TR.schoolDims;
+    if (TR.schoolPerTwo != null) this.config.schoolPerTwo = TR.schoolPerTwo;
     }
     var TB = TIER_BIAS[tier] && TIER_BIAS[tier][n];
     if (TB) {
