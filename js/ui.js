@@ -991,7 +991,6 @@
   /* ---------------- 规则 ---------------- */
   function renderRules() {
     var c = E.CONFIG;
-    var b2 = E.BALANCE[2], b3 = E.BALANCE[3], b4 = E.BALANCE[4];
     // 目标值按难度档不同（见 engine.js TIER_RULES）：规则表只展示「当前难度」这一档
     var diff = App.difficulty || 'normal';
     var diffCn = { easy: '初涉', normal: '熟手', hard: '老吏' }[diff] || '熟手';
@@ -1029,7 +1028,8 @@
       '<table>',
         '<tr><th>线</th><th>条件（二人 / 三人 / 四人）</th><th>怎么打</th></tr>',
         '<tr><td><b>声名</b></td><td>累计声名 ≥ <b>' + t2.fame + ' / ' + t3.fame + ' / ' + t4.fame + '</b></td><td>挑高声名的牌，稳扎稳打</td></tr>',
-        '<tr><td><b>通史</b></td><td>六个年代各至少 1 张，其中 <b>' + t2.doubles + '</b> 段各有 2 张；' +
+        '<tr><td><b>通史</b></td><td>六个年代各至少 1 张，其中 <b>' + t2.doubles + ' / ' + t3.doubles + ' / ' + t4.doubles +
+          '</b> 段各有 2 张；' +
           '<b>全谱</b>共跨 <b>' + t2.groups + ' / ' + t3.groups + ' / ' + t4.groups +
           '</b> 个主题（不是只看那 4 段）</td><td>按年代铺开，抢年代空位</td></tr>',
         '<tr><td><b>立派</b></td><td>立 <b>' + t2.schools + ' / ' + t3.schools + ' / ' + t4.schools +
@@ -1038,19 +1038,22 @@
           '</b> 首，且跨 <b>' + t2.themeEras + ' / ' + t3.themeEras + ' / ' + t4.themeEras + '</b> 个年代</td><td>按主题横向收束，一类到底</td></tr>',
       '</table>',
       '<p style="font-size:11.5px;color:var(--ink-3)">表里的三档依次对应二人、三人、四人局。' +
-        (tierDiffers ? '当前难度是<b>' + diffCn + '</b>，这一档的目标值与别档不同。' : '') + '</p>',
+        (tierDiffers
+          ? '当前难度是<b>' + diffCn + '</b>，这一档的目标值与别档不同——换难度后上面的数字会跟着变。'
+          : '') + '</p>',
 
       '<p><b>立派按「每两首」算。</b>同一位创作者在你谱里有 2 首＝1 派，有 4 首＝2 派。只算词人、曲师两类角色，同一张牌可以同时算进两派。' +
         '<br>例：河图 2 首（1 派）、Finale 4 首（2 派）、银临 2 首（1 派）——合计 4 派。' +
         '<br><b>张数门槛</b>：二人局谱里至少 <b>' + t2.schoolMinCards + '</b> 首，三人局 <b>' + t3.schoolMinCards +
         '</b> 首，四人局 <b>' + t4.schoolMinCards + '</b> 首。' +
         '只要谱里<b>任意一位</b>词人或曲师已经出现 <b>3</b> 首（有一派够深），这条门槛就整条免除——' +
-        '不必每一派都凑到 3 张。<br>免除后 8 张牌凑出 5 派也算立派成功，进度条会标「深派免」。</p>',
+        '不必每一派都凑到 3 张。<br>免除后 ' + t2.schoolMinCards + ' 张牌凑出 ' + t2.schools +
+        ' 派也算立派成功，进度条会标「深派免」。</p>',
       '<div class="note">' +
         '<b>跨角色也算。</b>甲是 A 的歌的词人，又是 B 的歌的曲师——A 与 B 合起来可以算甲的一派。<br>' +
         '<b>但同一首歌里词、曲都是甲，只算一张</b>，不能自己跟自己成组。' +
       '</div>',
-      '<p><b>成题要跨年代。</b>同一主题收满 ' + b2.themeSize + ' 首还不够，这些歌必须来自 ' + b2.themeEras +
+      '<p><b>成题要跨年代。</b>同一主题收满 ' + t2.themeSize + ' 首还不够，这些歌必须来自 ' + t2.themeEras +
         ' 个不同年代。它和「通史」正好相反：通史要铺满六个年代，成题要一类到底。</p>',
 
       '<h3>③ 一张牌要多少墨</h3>',
