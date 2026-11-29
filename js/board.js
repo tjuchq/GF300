@@ -91,7 +91,8 @@
     paused: false,
     tutorial: false,
     scripted: [],
-    turns: 0
+    turns: 0,
+    aiErr: 0
   };
   var cfg = { difficulty: 'normal' };
 
@@ -520,6 +521,26 @@
   }
 
   function aiDecide() {
+    // 兜底：AI 决策抛异常时不让界面永远停在「正在思量」
+    // （历史故障：E.staffOf 未导出，老吏走「立派」主线即抛错）
+    try {
+      aiDecideInner();
+    } catch (err) {
+      S.aiErr = (S.aiErr || 0) + 1;
+      var who = cur();
+      log((who ? who.name : '墨客') + ' 算岔了，本轮作罢。');
+      toast('墨客出了岔子，本轮作罢', 2400);
+      if (S.aiErr >= 3) {           // 连续出错视为对局状态已坏，直接收局
+        S.aiErr = 0;
+        toast('墨客连续出错，本局提前结束', 3000);
+        endByFame();
+        return;
+      }
+      nextTurn();
+    }
+  }
+
+  function aiDecideInner() {
     var p = cur(), c = S.cells[p.pos];
     var ev = canBuy(p, c.card);
     if (!ev) { skip(); return; }

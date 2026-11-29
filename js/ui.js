@@ -26,6 +26,7 @@
     paused: false,
     pendingEnd: false,
     usingOverride: false,
+    aiErr: 0,
     lib: null
   };
   window.SBApp = App;
@@ -667,12 +668,38 @@
     renderAll();
     setTimeout(function () {
       var who = g.state.current;
-      var step = AI.decide(g, who, App.difficulty);
-      if (step.type === 'place') {
-        var r = g.place(step.cardId, who);
-        if (!r.ok) g.gather(who);
-      } else {
-        g.gather(who);
+      var step = null;
+      // 兜底：AI 决策抛异常时不让 UI 永远停在「思考中」
+      // （历史故障：engine 未导出 staffOf，老吏走「立派」主线即抛错）
+      try {
+        step = AI.decide(g, who, App.difficulty);
+      } catch (err) {
+        App.aiErr = (App.aiErr || 0) + 1;
+        g.log('墨客算岔了，这一手改采风。');
+        toast('墨客出了岔子，改采风一手', 2400);
+        step = { type: 'gather', reason: 'AI 异常' };
+      }
+      try {
+        if (step && step.type === 'place') {
+          var r = g.place(step.cardId, who);
+          if (!r.ok) g.gather(who);
+        } else {
+          g.gather(who);
+        }
+      } catch (err2) {
+        App.aiErr = (App.aiErr || 0) + 1;
+        g.log('墨客这手出了岔子，本轮作罢。');
+        toast('墨客这手出错，本轮作罢', 2400);
+      }
+      // 连续出错三次视为对局状态已坏，直接收局，别让玩家干等
+      if (App.aiErr >= 3) {
+        App.aiErr = 0;
+        toast('墨客连续出错，本局提前结束', 3000);
+        g.forceEnd();
+        App.busy = false;
+        renderAll();
+        finish();
+        return;
       }
       App.busy = false;
       renderAll();
@@ -1590,7 +1617,7 @@
     tutLayer();
     tut.steps = [{
       sel: '.mode-pick', title: '先学哪一种？',
-      text: '两种打法共用同一副 377 首的牌。<br>选一个，我带你走一遍；教程随时可以再点开，不会只给一次。',
+      text: '两种打法共用同一副 379 首的牌。<br>选一个，我带你走一遍；教程随时可以再点开，不会只给一次。',
       actions: [
         { label: '词宗 · 辑录选牌', primary: true, fn: function () { tutDeckFlow(); } },
         { label: '词路 · 掷骰行棋', fn: function () { tutBoardFlow(); } }
@@ -1972,7 +1999,7 @@
     spaced(c, '三 百 首', M, 118, 4);
     c.font = '14px ' + SANS; c.fillStyle = '#a2957f';
     c.textAlign = 'right';
-    c.fillText('377 首古风歌曲', W - M - 124, 116);
+    c.fillText('379 首古风歌曲', W - M - 124, 116);
     c.textAlign = 'left';
 
     // 玩法印
