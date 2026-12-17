@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "title": "三百首·词宗",
   "source": "飞书多维表格「三百首」+「解析」",
-  "generatedAt": "2026-11-26 23:52:14",
-  "songsCount": 379,
-  "annotationsCount": 403,
+  "generatedAt": "2026-12-17 14:19:10",
+  "songsCount": 380,
+  "annotationsCount": 402,
   "eras": [
    {
     "label": "创世",
@@ -6854,9 +6854,21 @@
      "url": "https://www.bilibili.com/video/BV1Xm421g7J5",
      "date": "2024-08-10",
      "images": 0
+    },
+    {
+     "id": "reczz28jhM6oc9cW",
+     "song": "不老梦",
+     "by": [
+      "日晚(春夏)"
+     ],
+     "platform": "微信",
+     "addr": "微信公众号",
+     "url": "",
+     "date": "2026-11-28",
+     "images": 0
     }
    ],
-   "noteCount": 3,
+   "noteCount": 4,
    "hasNote": true,
    "extra": {}
   },
@@ -9038,9 +9050,21 @@
      "url": "",
      "date": "2019-06-12",
      "images": 0
+    },
+    {
+     "id": "reczz28jh8FRIwXe",
+     "song": "是风动",
+     "by": [
+      "Eirapeace"
+     ],
+     "platform": "bilibili",
+     "addr": "BV1TtgU6yENd",
+     "url": "https://www.bilibili.com/video/BV1TtgU6yENd",
+     "date": "2026-07-23",
+     "images": 0
     }
    ],
-   "noteCount": 4,
+   "noteCount": 5,
    "hasNote": true,
    "extra": {}
   },
@@ -19493,7 +19517,7 @@
    "notes": [
     {
      "id": "rec27L7VcFAlM1",
-     "song": "夜奔",
+     "song": "夜奔(海鲜面)",
      "by": [
       "萧暮雨"
      ],
@@ -24143,6 +24167,59 @@
    ],
    "noteCount": 1,
    "hasNote": true,
+   "extra": {}
+  },
+  {
+   "id": "reczz28l6LoMNgG3",
+   "name": "自在飞花轻似梦",
+   "year": 2026,
+   "date": "2026-07-26",
+   "type": "史同-人物",
+   "typeGroup": "史同",
+   "subjects": [
+    "秦观"
+   ],
+   "lyricist": [
+    "珠箔"
+   ],
+   "composer": [
+    "茗栀"
+   ],
+   "arranger": [
+    "ifreezy"
+   ],
+   "singer": [
+    "茗栀"
+   ],
+   "tuner": [],
+   "staff": [
+    "茗栀",
+    "珠箔",
+    "ifreezy"
+   ],
+   "duos": [
+    "茗栀珠箔",
+    "茗栀ifreezy",
+    "珠箔ifreezy"
+   ],
+   "voicebank": [],
+   "isVirtual": false,
+   "isSpecial": false,
+   "batch": "6",
+   "dateSource": "bilibili",
+   "platforms": {
+    "5sing": "无",
+    "qg": "无",
+    "qq": "无",
+    "wyy": "有"
+   },
+   "available": [
+    "网易云"
+   ],
+   "era": 5,
+   "notes": [],
+   "noteCount": 0,
+   "hasNote": false,
    "extra": {}
   },
   {
